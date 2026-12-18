@@ -10,6 +10,18 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  
+  /* Custom colors for Accessly */
+  --color-navy-50: #f0f4f8;
+  --color-navy-100: #d9e2ec;
+  --color-navy-200: #bcccdc;
+  --color-navy-300: #9fb3bb;
+  --color-navy-400: #829999;
+  --color-navy-500: #627d7d;
+  --color-navy-600: #4d6262;
+  --color-navy-700: #384747;
+  --color-navy-800: #232d2d;
+  --color-navy-900: #0e1313;
 }
 
 @media (prefers-color-scheme: dark) {
