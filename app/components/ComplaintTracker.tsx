@@ -1,6 +1,7 @@
-﻿'use client';
+﻿
+'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { ComplaintStorageService } from '../lib/storage';
 import { ComplaintRecord } from '../types/complaint';
 
@@ -17,33 +18,75 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
   const [followUpMessage, setFollowUpMessage] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!referenceNumber.trim()) {
+  const searchComplaint = async (reference: string) => {
+    if (!reference.trim()) {
       setError('Please enter a reference number');
       return;
     }
-    
+
     setIsLoading(true);
     setError(null);
     setNotFound(false);
     setComplaint(null);
-    
+    setFollowUpMessage('');
+
     try {
-      const foundComplaint = await ComplaintStorageService.getComplaint(referenceNumber.trim());
-      
+      const foundComplaint = await ComplaintStorageService.getComplaint(reference.trim());
+
       if (foundComplaint) {
         setComplaint(foundComplaint);
       } else {
         setNotFound(true);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to retrieve complaint');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to retrieve complaint. Please try again.'
+      );
     } finally {
       setIsLoading(false);
     }
   };
+
+  const handleSearch = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    await searchComplaint(referenceNumber);
+  };
+
+  useEffect(() => {
+    const reference = initialReferenceNumber?.trim();
+
+    if (!reference) return;
+
+    let cancelled = false;
+
+    ComplaintStorageService.getComplaint(reference)
+      .then((foundComplaint) => {
+        if (cancelled) return;
+
+        if (foundComplaint) {
+          setComplaint(foundComplaint);
+          setNotFound(false);
+        } else {
+          setComplaint(null);
+          setNotFound(true);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to retrieve complaint. Please try again.'
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialReferenceNumber]);
 
   const handlePrepareFollowUp = () => {
     if (!complaint) return;
@@ -92,6 +135,7 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
       'Resolved': 'bg-green-100 text-green-800',
       'Closed': 'bg-gray-100 text-gray-800'
     };
+
     return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
@@ -104,7 +148,7 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
             Enter your complaint reference number to check its status.
           </p>
         </div>
-        
+
         <div className="p-6">
           <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
             <div className="flex-grow">
@@ -116,10 +160,11 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
                 id="referenceNumber"
                 value={referenceNumber}
                 onChange={(e) => setReferenceNumber(e.target.value)}
-                placeholder="e.g., ACL-ABC123-XYZ789"
+                placeholder="e.g., ACL-KW-ASA-ABC123"
                 className="block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500"
               />
             </div>
+
             <div className="self-end">
               <button
                 type="submit"
@@ -130,7 +175,7 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
               </button>
             </div>
           </form>
-          
+
           {error && (
             <div className="mt-4 rounded-md bg-red-50 p-4">
               <div className="flex">
@@ -148,7 +193,7 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
               </div>
             </div>
           )}
-          
+
           {notFound && (
             <div className="mt-4 rounded-md bg-yellow-50 p-4">
               <div className="flex">
@@ -168,7 +213,7 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
           )}
         </div>
       </div>
-      
+
       {complaint && (
         <div className="bg-white border border-gray-200 rounded-lg shadow-sm">
           <div className="px-6 py-4 border-b border-gray-200">
@@ -179,7 +224,7 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
               </span>
             </div>
           </div>
-          
+
           <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
@@ -189,31 +234,35 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
                     <dt className="text-sm font-medium text-gray-500">Reference Number</dt>
                     <dd className="mt-1 text-sm font-mono text-navy-900">{complaint.referenceNumber}</dd>
                   </div>
+
                   <div>
                     <dt className="text-sm font-medium text-gray-500">Category</dt>
                     <dd className="mt-1 text-sm text-navy-900">{complaint.category}</dd>
                   </div>
+
                   <div>
                     <dt className="text-sm font-medium text-gray-500">Date Created</dt>
                     <dd className="mt-1 text-sm text-navy-900">
-                      {(new Date(complaint.dateCreated)).toLocaleDateString()}
+                      {new Date(complaint.dateCreated).toLocaleDateString()}
                     </dd>
                   </div>
+
                   <div>
                     <dt className="text-sm font-medium text-gray-500">Location</dt>
                     <dd className="mt-1 text-sm text-navy-900">
                       {complaint.location.landmark}, {complaint.location.town}<br />
                       {complaint.location.lga}, Kwara State
-                      {complaint.location.latitude && complaint.location.longitude && (
+                      {complaint.location.latitude !== undefined && complaint.location.longitude !== undefined && (
                         <>
-                          <br />Coordinates: {complaint.location.latitude.toFixed(6)}, {complaint.location.longitude.toFixed(6)}
+                          <br />
+                          Coordinates: {complaint.location.latitude.toFixed(6)}, {complaint.location.longitude.toFixed(6)}
                         </>
                       )}
                     </dd>
                   </div>
                 </dl>
               </div>
-              
+
               <div>
                 <h3 className="text-lg font-medium text-navy-900 mb-4">Routing Information</h3>
                 <div className="bg-navy-50 border border-navy-100 rounded-lg p-4">
@@ -237,15 +286,40 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="mt-6">
                   <h4 className="text-sm font-medium text-gray-500">Evidence Summary</h4>
                   <p className="mt-1 text-sm text-navy-900">{complaint.evidenceSummary}</p>
                 </div>
               </div>
             </div>
-            
+
             <div className="mt-6">
+              {complaint.emailSubmission && (
+                <div className="mt-6 rounded-lg border border-gray-200 bg-white p-5">
+                  <h3 className="text-lg font-semibold text-navy-900 mb-4">Government Submission Record</h3>
+                  <p className="text-sm text-gray-600">Email submission status</p>
+                  <p className="mt-1 font-semibold text-green-700">{complaint.emailSubmission.status}</p>
+                  <p className="mt-3 text-sm text-gray-600">Recipient</p>
+                  <p className="text-sm text-navy-900">{complaint.emailSubmission.recipient}</p>
+
+                  {complaint.emailSubmission.submittedAt && (
+                    <>
+                      <p className="mt-3 text-sm text-gray-600">Submission Date</p>
+                      <p className="text-sm text-navy-900">
+                        {new Date(complaint.emailSubmission.submittedAt).toLocaleString()}
+                      </p>
+                    </>
+                  )}
+
+                  <p className="mt-3 text-sm text-gray-600">Government Acknowledgement</p>
+                  <p className="font-semibold text-amber-700">{complaint.emailSubmission.acknowledgementStatus}</p>
+                  <p className="mt-4 text-xs text-gray-500">
+                    Gmail acceptance does not confirm government receipt or acknowledgement.
+                  </p>
+                </div>
+              )}
+
               <h3 className="text-lg font-medium text-navy-900 mb-3">Approved Complaint Text</h3>
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
                 <pre className="whitespace-pre-wrap text-sm text-gray-700 font-sans">
@@ -253,59 +327,57 @@ export default function ComplaintTracker({ initialReferenceNumber }: ComplaintTr
                 </pre>
               </div>
             </div>
-            
+
             <div className="mt-6 space-y-4">
-  <div className="flex justify-end">
-    <button
-      type="button"
-      onClick={handlePrepareFollowUp}
-      className="inline-flex items-center px-4 py-2 rounded-md text-white bg-green-600 hover:bg-green-700 font-medium"
-    >
-      Prepare Follow-up Message
-    </button>
-  </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handlePrepareFollowUp}
+                  className="inline-flex items-center px-4 py-2 rounded-md text-white bg-green-600 hover:bg-green-700 font-medium"
+                >
+                  Prepare Follow-up Message
+                </button>
+              </div>
 
-  {followUpMessage && (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-4">
-      <h4 className="font-semibold text-navy-900">Your Follow-up Message</h4>
+              {followUpMessage && (
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-4">
+                  <h4 className="font-semibold text-navy-900">Your Follow-up Message</h4>
 
-      <textarea
-        value={followUpMessage}
-        onChange={(event) => setFollowUpMessage(event.target.value)}
-        rows={13}
-        className="w-full rounded-md border border-gray-300 bg-white p-3 text-sm text-gray-800"
-      />
+                  <textarea
+                    value={followUpMessage}
+                    onChange={(event) => setFollowUpMessage(event.target.value)}
+                    rows={13}
+                    className="w-full rounded-md border border-gray-300 bg-white p-3 text-sm text-gray-800"
+                  />
 
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={handleCopyFollowUp}
-          className="rounded-md bg-navy-900 px-4 py-2 text-white hover:bg-navy-800"
-        >
-          {copied ? 'Copied!' : 'Copy Message'}
-        </button>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={handleCopyFollowUp}
+                      className="rounded-md bg-navy-900 px-4 py-2 text-white hover:bg-navy-800"
+                    >
+                      {copied ? 'Copied!' : 'Copy Message'}
+                    </button>
 
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(followUpMessage)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-md bg-green-600 px-4 py-2 text-white hover:bg-green-700"
-        >
-          Share via WhatsApp
-        </a>
-      </div>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(followUpMessage)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-md bg-green-600 px-4 py-2 text-white hover:bg-green-700"
+                    >
+                      Share via WhatsApp
+                    </a>
+                  </div>
 
-      <p className="text-xs text-gray-500">
-        Review the message before sending. Preparing this follow-up does not submit it to a government agency.
-      </p>
-    </div>
-  )}
-</div>
+                  <p className="text-xs text-gray-500">
+                    Review the message before sending. Preparing this follow-up does not submit it to a government agency.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
     </div>
   );
 }
-
-

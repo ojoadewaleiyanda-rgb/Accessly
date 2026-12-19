@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 
 const categories = [
   'Damaged Roads',
@@ -35,23 +35,22 @@ CONVERSATION RULES:
 1. Understand everyday language and classify the complaint.
 2. Ask concise questions to collect missing essential details.
 3. Collect problem description, state, LGA, town/community and nearby landmark.
-4. IMPORTANT LOCATION EXTRACTION:
-   - Put the name of a recognised town, neighbourhood, district or community in location.town.
-   - Put a specific junction, street, road, building or nearby reference point in location.landmark.
-   - Example: "Tanke Junction, Ilorin South" means town = "Tanke", LGA = "Ilorin South", landmark = "Tanke Junction".
-   - Example: "Sango, Ilorin" means town = "Sango".
-   - Extract town/community from the resident's first message or any later message. Do not leave it empty when the resident has clearly mentioned it.
-   - Never copy the entire location phrase into both town and landmark.
-   - If a location is ambiguous, ask the resident to clarify rather than guessing.
-4. Ask about severity or impact when useful.
-5. Never invent or assume missing location details.
-6. Never treat GPS as available unless the resident provides or confirms it.
-7. Do not invent facts, government contacts or official agency assignments.
-8. Never claim a complaint has been submitted, received, acknowledged or resolved.
-9. Keep conversation friendly, concise and natural.
-10. Prepare a formal complaint using only confirmed details.
-11. The resident must review and approve the complaint.
-12. Use natural everyday language in your replies, not unnecessarily polished or bureaucratic language.
+4. Put recognised towns, neighbourhoods, districts or communities in location.town.
+5. Put specific junctions, streets, roads, buildings or nearby reference points in location.landmark.
+6. Example: "Tanke Junction, Ilorin South" means town = "Tanke", LGA = "Ilorin South", landmark = "Tanke Junction".
+7. Example: "Sango, Ilorin" means town = "Sango".
+8. Extract town/community from any message where clearly mentioned. Never leave it empty when confirmed.
+9. Never duplicate the entire location phrase in town and landmark.
+10. Ask for clarification when location is ambiguous.
+11. Ask about severity or impact when useful.
+12. Never invent or assume missing location details.
+13. Never treat GPS as available unless the resident provides or confirms it.
+14. Do not invent government contacts or official agency assignments.
+15. Never claim a complaint has been submitted, received, acknowledged or resolved.
+16. Keep conversation friendly, concise and natural.
+17. Prepare a formal complaint using only confirmed details.
+18. The resident must review and approve the complaint.
+19. Use natural everyday language, not unnecessarily bureaucratic language.
 
 RETURN VALID JSON ONLY using exactly this structure:
 {
@@ -73,35 +72,6 @@ RETURN VALID JSON ONLY using exactly this structure:
 Set unknown location fields to empty strings. Do not guess.
 Keep complaintDraft empty until essential complaint details and location are sufficiently established.
 Return an empty followUpQuestions array when no further questions are needed.`;
-
-async function callGemini(apiKey: string, contents: Array<{ role: string; parts: Array<{ text: string }> }>) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 1100,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
-
-    if (response.ok || ![429, 503].includes(response.status) || attempt === 2) {
-      return response;
-    }
-
-    console.warn(`Gemini returned ${response.status}. Retry ${attempt + 1}/2.`);
-    await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
-  }
-
-  throw new Error('Gemini request failed after retries.');
-}
 
 export async function POST(request: Request) {
   try {
@@ -132,32 +102,57 @@ export async function POST(request: Request) {
       );
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GROQ_API_KEY;
 
     if (!apiKey) {
-      console.error('GEMINI_API_KEY is not configured.');
+      console.error('GROQ_API_KEY is not configured.');
       return NextResponse.json(
         { error: 'AI service is not configured.' },
         { status: 500 }
       );
     }
 
-    const contents = [
+    const messages = [
+      { role: 'system', content: systemPrompt },
       ...history.slice(-8).map((item: { role: string; content: string }) => ({
-        role: item.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: item.content }]
+        role: item.role,
+        content: item.content
       })),
-      {
-        role: 'user',
-        parts: [{ text: message.trim() }]
-      }
+      { role: 'user', content: message.trim() }
     ];
 
-    const response = await callGemini(apiKey, contents);
+    let response: Response;
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Gemini API error:', response.status, errorText);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      response = await fetch(
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'openai/gpt-oss-120b',
+            messages,
+            temperature: 0.2,
+            max_completion_tokens: 1500,
+            response_format: { type: 'json_object' }
+          })
+        }
+      );
+
+      if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 2) {
+        break;
+      }
+
+      console.warn(`Groq returned ${response.status}. Retry ${attempt + 1}/2.`);
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+
+    if (!response!.ok) {
+      const errorText = await response!.text();
+      console.error('Groq API error:', response!.status, errorText);
 
       return NextResponse.json(
         { error: 'The AI assistant is temporarily unavailable. Please try again.' },
@@ -165,13 +160,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const data = await response.json();
-    const content = data.candidates?.[0]?.content?.parts
-      ?.map((part: { text?: string }) => part.text || '')
-      .join('');
+    const data = await response!.json();
+    const content = data.choices?.[0]?.message?.content;
 
     if (!content || typeof content !== 'string') {
-      console.error('Gemini returned no usable text:', JSON.stringify(data));
+      console.error('Groq returned no usable text:', JSON.stringify(data));
       return NextResponse.json(
         { error: 'The AI returned an empty response. Please try again.' },
         { status: 502 }
@@ -192,7 +185,7 @@ export async function POST(request: Request) {
       !Array.isArray(result.followUpQuestions) ||
       typeof result.complaintDraft !== 'string'
     ) {
-      throw new Error('Gemini response did not match the required structure.');
+      throw new Error('Groq response did not match the required structure.');
     }
 
     const location = {
@@ -223,7 +216,3 @@ export async function POST(request: Request) {
     );
   }
 }
-
-
-
-

@@ -1,123 +1,96 @@
-﻿'use client';
+﻿
+'use client';
 
 import { ComplaintRecord } from '../types/complaint';
 
-const LGA_CODES: Record<string, string> = {
-  'asa': 'ASA',
-  'baruten': 'BAR',
-  'edu': 'EDU',
-  'ekiti': 'EKI',
-  'ifelodun': 'IFE',
-  'ilorin east': 'ILE',
-  'ilorin south': 'ILS',
-  'ilorin west': 'ILW',
-  'irepodun': 'IRE',
-  'isin': 'ISI',
-  'kaiama': 'KAI',
-  'moro': 'MOR',
-  'offa': 'OFF',
-  'oke ero': 'OKE',
-  'oyun': 'OYU',
-  'patigi': 'PAT'
-};
+async function handleResponse(response: Response) {
+  const result = await response.json().catch(() => ({}));
 
-// Browser localStorage implementation as fallback
-export class LocalStorageService {
-  private static readonly STORAGE_KEY = 'accessly_complaints';
-
-  static saveComplaint(complaint: ComplaintRecord): void {
-    try {
-      const complaints = this.getAllComplaints();
-      complaints.push(complaint);
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(complaints));
-    } catch (error) {
-      console.error('Failed to save complaint to localStorage:', error);
-      throw new Error('Unable to save complaint. Please try again.');
-    }
+  if (!response.ok) {
+    throw new Error(
+      result.error || 'The complaint service is currently unavailable.'
+    );
   }
 
-  static getComplaint(referenceNumber: string): ComplaintRecord | null {
-    try {
-      const complaints = this.getAllComplaints();
-      return complaints.find(
-        complaint => complaint.referenceNumber.toUpperCase() === referenceNumber.trim().toUpperCase()
-      ) || null;
-    } catch (error) {
-      console.error('Failed to retrieve complaint from localStorage:', error);
-      return null;
-    }
-  }
-
-  static getAllComplaints(): ComplaintRecord[] {
-    try {
-      const data = localStorage.getItem(this.STORAGE_KEY);
-      return data ? JSON.parse(data) : [];
-    } catch (error) {
-      console.error('Failed to retrieve complaints from localStorage:', error);
-      return [];
-    }
-  }
-
-  static generateReferenceNumber(lga: string): string {
-    const normalizedLga = lga.trim().toLowerCase();
-    const lgaCode = LGA_CODES[normalizedLga];
-
-    if (!lgaCode) {
-      throw new Error('Please select a valid Kwara State Local Government Area.');
-    }
-
-    const prefix = `ACL-KW-${lgaCode}-`;
-    const complaints = this.getAllComplaints();
-
-    const existingNumbers = complaints
-      .filter(complaint => complaint.referenceNumber.startsWith(prefix))
-      .map(complaint => {
-        const match = complaint.referenceNumber.match(/-(\d+)$/);
-        return match ? Number(match[1]) : 0;
-      });
-
-    const nextNumber = Math.max(0, ...existingNumbers) + 1;
-
-    return `${prefix}${String(nextNumber).padStart(2, '0')}`;
-  }
-
-  static isAvailable(): boolean {
-    try {
-      const testKey = 'accessly_storage_test';
-      localStorage.setItem(testKey, 'test');
-      localStorage.removeItem(testKey);
-      return true;
-    } catch (error) {
-      return false;
-    }
-  }
+  return result;
 }
 
-// Service abstraction for future shared database integration
+function normaliseComplaint(
+  complaint: ComplaintRecord
+): ComplaintRecord {
+  return {
+    ...complaint,
+    dateCreated: new Date(complaint.dateCreated)
+  };
+}
+
 export class ComplaintStorageService {
-  static async saveComplaint(complaint: ComplaintRecord): Promise<void> {
-    if (LocalStorageService.isAvailable()) {
-      LocalStorageService.saveComplaint(complaint);
-    } else {
-      throw new Error('Storage is not available. Please enable localStorage or contact support.');
+  static async saveComplaint(
+    complaint: ComplaintRecord
+  ): Promise<ComplaintRecord> {
+    const response = await fetch('/api/complaints', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        category: complaint.category,
+        description: complaint.description,
+        location: complaint.location,
+        suggestedOffice: complaint.suggestedOffice,
+        approvedComplaintText: complaint.approvedComplaintText,
+        status: complaint.status,
+        evidenceSummary: complaint.evidenceSummary,
+        dateCreated: complaint.dateCreated
+      })
+    });
+
+    const result = await handleResponse(response);
+
+    if (!result.complaint) {
+      throw new Error('The complaint was saved, but no reference was returned.');
     }
+
+    return normaliseComplaint(result.complaint);
   }
 
-  static async getComplaint(referenceNumber: string): Promise<ComplaintRecord | null> {
-    if (LocalStorageService.isAvailable()) {
-      return LocalStorageService.getComplaint(referenceNumber);
+  static async getComplaint(
+    referenceNumber: string
+  ): Promise<ComplaintRecord | null> {
+    const response = await fetch(
+      `/api/complaints?ref=${encodeURIComponent(referenceNumber.trim())}`,
+      {
+        method: 'GET',
+        cache: 'no-store'
+      }
+    );
+
+    if (response.status === 404) {
+      return null;
     }
-    return null;
+
+    const result = await handleResponse(response);
+
+    return result.complaint
+      ? normaliseComplaint(result.complaint)
+      : null;
   }
 
-  static async getAllComplaints(): Promise<ComplaintRecord[]> {
-    if (LocalStorageService.isAvailable()) {
-      return LocalStorageService.getAllComplaints();
-    }
-    return [];
-  }
+  static async updateComplaint(
+    updatedComplaint: ComplaintRecord
+  ): Promise<void> {
+    const response = await fetch('/api/complaints', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        referenceNumber: updatedComplaint.referenceNumber,
+        status: updatedComplaint.status,
+        emailSubmission: updatedComplaint.emailSubmission
+      })
+    });
 
-  static generateReferenceNumber(lga: string): string {
-    return LocalStorageService.generateReferenceNumber(lga);
+    await handleResponse(response);
   }
 }

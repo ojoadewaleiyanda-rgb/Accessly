@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -5,7 +6,11 @@ import ComplaintForm from '../components/ComplaintForm';
 import AIComplaintAssistant from '../components/AIComplaintAssistant';
 import ComplaintReview from '../components/ComplaintReview';
 import ComplaintSuccess from '../components/ComplaintSuccess';
-import { ComplaintFormData, ComplaintRecord, getCategoryMapping } from '../types/complaint';
+import {
+  type ComplaintFormData,
+  type ComplaintRecord,
+  getCategoryMapping
+} from '../types/complaint';
 import { ComplaintStorageService } from '../lib/storage';
 
 type ReportingMode = 'choose' | 'ai' | 'manual';
@@ -38,7 +43,7 @@ export default function ReportComplaintPage() {
     setError('');
 
     try {
-      const reference = ComplaintStorageService.generateReferenceNumber(formData.location.lga);
+      const suggestedOffice = getCategoryMapping(formData.category);
 
       const complaintText = [
         'FORMAL PUBLIC COMPLAINT',
@@ -49,18 +54,18 @@ export default function ReportComplaintPage() {
         'Description:',
         formData.description,
         '',
-        `Suggested office: ${getCategoryMapping(formData.category)}`,
+        `Suggested office: ${suggestedOffice}`,
         '',
         'This complaint was prepared with the assistance of Accessly and approved by the resident.'
       ].join('\n');
 
       const record: ComplaintRecord = {
-        id: reference,
-        referenceNumber: reference,
+        id: '',
+        referenceNumber: '',
         category: formData.category,
         description: formData.description,
         location: formData.location,
-        suggestedOffice: getCategoryMapping(formData.category),
+        suggestedOffice,
         approvedComplaintText: complaintText,
         dateCreated: new Date(),
         status: 'Ready for submission',
@@ -69,10 +74,18 @@ export default function ReportComplaintPage() {
           : 'No photo evidence attached.'
       };
 
-      await ComplaintStorageService.saveComplaint(record);
-      setReferenceNumber(reference);
-    } catch {
-      setError('We could not save your complaint. Please check that browser storage is available and try again.');
+      const savedComplaint =
+        await ComplaintStorageService.saveComplaint(record);
+
+      setReferenceNumber(savedComplaint.referenceNumber);
+    } catch (err) {
+      console.error('Complaint save failed:', err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'We could not save your complaint. Please try again.'
+      );
     } finally {
       setSaving(false);
     }
@@ -85,6 +98,7 @@ export default function ReportComplaintPage() {
           <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-green-700">
             Accessly Complaint Centre
           </p>
+
           <h1 className="text-3xl font-bold text-navy-900">
             {referenceNumber
               ? 'Complaint Saved'
@@ -94,6 +108,7 @@ export default function ReportComplaintPage() {
                   ? 'Get Help with AI'
                   : 'Report a Public Issue'}
           </h1>
+
           <p className="mt-3 text-gray-600">
             {referenceNumber
               ? 'Your complaint record has been created.'
@@ -118,11 +133,17 @@ export default function ReportComplaintPage() {
                   setMode('manual');
                 }}
               />
+
               {saving && (
-                <p className="mt-4 text-sm text-gray-600">Saving your complaint...</p>
+                <p className="mt-4 text-sm text-gray-600">
+                  Saving your complaint...
+                </p>
               )}
+
               {error && (
-                <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>
+                <p role="alert" className="mt-4 text-sm text-red-600">
+                  {error}
+                </p>
               )}
             </>
           ) : mode === 'ai' ? (
@@ -137,8 +158,9 @@ export default function ReportComplaintPage() {
                 onClick={() => setMode('choose')}
                 className="text-sm font-medium text-gray-600 hover:text-green-700"
               >
-                ? Back to reporting options
+                ← Back to reporting options
               </button>
+
               <ComplaintForm
                 key={aiInitialData ? 'ai-prefilled' : 'manual'}
                 initialData={aiInitialData || undefined}
@@ -147,17 +169,23 @@ export default function ReportComplaintPage() {
             </div>
           ) : (
             <div className="space-y-5">
-              <h2 className="text-xl font-bold text-navy-900">How would you like to report?</h2>
+              <h2 className="text-xl font-bold text-navy-900">
+                How would you like to report?
+              </h2>
+
               <button
                 type="button"
                 onClick={() => setMode('ai')}
                 className="w-full rounded-xl border-2 border-green-600 p-5 text-left transition hover:bg-green-50"
               >
-                <span className="block text-lg font-bold text-navy-900">Talk to Lumi</span>
+                <span className="block text-lg font-bold text-navy-900">
+                  Talk to Lumi
+                </span>
                 <span className="mt-1 block text-sm text-gray-600">
                   Describe the problem in your own words. Lumi will help organise your complaint and ask for missing details.
                 </span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -166,7 +194,9 @@ export default function ReportComplaintPage() {
                 }}
                 className="w-full rounded-xl border border-gray-300 p-5 text-left transition hover:border-gray-500 hover:bg-gray-50"
               >
-                <span className="block text-lg font-bold text-navy-900">Fill Form Manually</span>
+                <span className="block text-lg font-bold text-navy-900">
+                  Fill Form Manually
+                </span>
                 <span className="mt-1 block text-sm text-gray-600">
                   Complete the complaint form yourself, including location and optional photo evidence.
                 </span>
@@ -178,4 +208,3 @@ export default function ReportComplaintPage() {
     </main>
   );
 }
-

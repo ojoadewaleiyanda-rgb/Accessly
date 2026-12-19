@@ -1,4 +1,4 @@
-export type ComplaintCategory = 
+﻿export type ComplaintCategory =
   | 'Damaged Roads'
   | 'Blocked Drainage'
   | 'Waste and Refuse'
@@ -24,6 +24,15 @@ export interface ComplaintFormData {
   useGeolocation: boolean;
 }
 
+export interface EmailSubmissionRecord {
+  status: 'Not sent' | 'Accepted by Gmail SMTP' | 'Failed';
+  recipient: string;
+  messageId?: string;
+  submittedAt?: string;
+  acknowledgementStatus: 'Not acknowledged' | 'Acknowledged';
+  acknowledgedAt?: string;
+}
+
 export interface ComplaintRecord {
   id: string;
   referenceNumber: string;
@@ -36,6 +45,7 @@ export interface ComplaintRecord {
   dateCreated: Date;
   status: 'Draft' | 'Ready for submission' | 'Submitted by resident' | 'Acknowledged' | 'In progress' | 'Resolved' | 'Closed';
   evidenceSummary: string;
+  emailSubmission?: EmailSubmissionRecord;
 }
 
 export const getCategoryMapping = (category: ComplaintCategory): string => {
