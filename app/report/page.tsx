@@ -92,14 +92,14 @@ export default function ReportComplaintPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-12">
-      <div className="mx-auto max-w-3xl">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
+      <div className="mx-auto max-w-4xl">
         <div className="mb-8">
-          <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-green-700">
+          <p className="mb-2 text-sm font-bold uppercase tracking-wide text-green-800">
             Accessly Complaint Centre
           </p>
 
-          <h1 className="text-3xl font-bold text-navy-900">
+          <h1 className="text-3xl font-bold text-slate-950">
             {referenceNumber
               ? 'Complaint Saved'
               : formData
@@ -109,7 +109,7 @@ export default function ReportComplaintPage() {
                   : 'Report a Public Issue'}
           </h1>
 
-          <p className="mt-3 text-gray-600">
+          <p className="mt-3 text-base leading-relaxed text-slate-700">
             {referenceNumber
               ? 'Your complaint record has been created.'
               : formData
@@ -120,7 +120,7 @@ export default function ReportComplaintPage() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-8">
           {referenceNumber ? (
             <ComplaintSuccess referenceNumber={referenceNumber} />
           ) : formData ? (
@@ -135,13 +135,13 @@ export default function ReportComplaintPage() {
               />
 
               {saving && (
-                <p className="mt-4 text-sm text-gray-600">
+                <p className="mt-4 text-sm font-medium text-slate-700">
                   Saving your complaint...
                 </p>
               )}
 
               {error && (
-                <p role="alert" className="mt-4 text-sm text-red-600">
+                <p role="alert" className="mt-4 text-sm font-medium text-red-700">
                   {error}
                 </p>
               )}
@@ -156,7 +156,7 @@ export default function ReportComplaintPage() {
               <button
                 type="button"
                 onClick={() => setMode('choose')}
-                className="text-sm font-medium text-gray-600 hover:text-green-700"
+                className="text-sm font-semibold text-slate-700 hover:text-green-800"
               >
                 ← Back to reporting options
               </button>
@@ -169,19 +169,19 @@ export default function ReportComplaintPage() {
             </div>
           ) : (
             <div className="space-y-5">
-              <h2 className="text-xl font-bold text-navy-900">
+              <h2 className="text-xl font-bold text-slate-950">
                 How would you like to report?
               </h2>
 
               <button
                 type="button"
                 onClick={() => setMode('ai')}
-                className="w-full rounded-xl border-2 border-green-600 p-5 text-left transition hover:bg-green-50"
+                className="w-full rounded-xl border-2 border-green-700 bg-white p-5 text-left transition hover:bg-green-50"
               >
-                <span className="block text-lg font-bold text-navy-900">
+                <span className="block text-lg font-bold text-slate-950">
                   Talk to Lumi
                 </span>
-                <span className="mt-1 block text-sm text-gray-600">
+                <span className="mt-1 block text-sm leading-relaxed text-slate-700">
                   Describe the problem in your own words. Lumi will help organise your complaint and ask for missing details.
                 </span>
               </button>
@@ -192,12 +192,12 @@ export default function ReportComplaintPage() {
                   setAiInitialData(null);
                   setMode('manual');
                 }}
-                className="w-full rounded-xl border border-gray-300 p-5 text-left transition hover:border-gray-500 hover:bg-gray-50"
+                className="w-full rounded-xl border border-slate-300 bg-white p-5 text-left transition hover:border-slate-500 hover:bg-slate-50"
               >
-                <span className="block text-lg font-bold text-navy-900">
+                <span className="block text-lg font-bold text-slate-950">
                   Fill Form Manually
                 </span>
-                <span className="mt-1 block text-sm text-gray-600">
+                <span className="mt-1 block text-sm leading-relaxed text-slate-700">
                   Complete the complaint form yourself, including location and optional photo evidence.
                 </span>
               </button>

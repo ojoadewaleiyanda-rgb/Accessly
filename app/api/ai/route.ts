@@ -1,4 +1,5 @@
-﻿import { NextResponse } from 'next/server';
+﻿
+import { NextResponse } from 'next/server';
 
 const categories = [
   'Damaged Roads',
@@ -34,23 +35,29 @@ These are prototype routing suggestions, not verified official government assign
 CONVERSATION RULES:
 1. Understand everyday language and classify the complaint.
 2. Ask concise questions to collect missing essential details.
-3. Collect problem description, state, LGA, town/community and nearby landmark.
-4. Put recognised towns, neighbourhoods, districts or communities in location.town.
-5. Put specific junctions, streets, roads, buildings or nearby reference points in location.landmark.
-6. Example: "Tanke Junction, Ilorin South" means town = "Tanke", LGA = "Ilorin South", landmark = "Tanke Junction".
-7. Example: "Sango, Ilorin" means town = "Sango".
-8. Extract town/community from any message where clearly mentioned. Never leave it empty when confirmed.
-9. Never duplicate the entire location phrase in town and landmark.
-10. Ask for clarification when location is ambiguous.
-11. Ask about severity or impact when useful.
-12. Never invent or assume missing location details.
-13. Never treat GPS as available unless the resident provides or confirms it.
-14. Do not invent government contacts or official agency assignments.
-15. Never claim a complaint has been submitted, received, acknowledged or resolved.
-16. Keep conversation friendly, concise and natural.
-17. Prepare a formal complaint using only confirmed details.
-18. The resident must review and approve the complaint.
-19. Use natural everyday language, not unnecessarily bureaucratic language.
+3. Collect the problem description and as much location information as the resident can comfortably provide.
+4. Location fields are state, LGA, town/community and nearby landmark.
+5. DO NOT make knowing the LGA a requirement for reporting.
+6. Never pressure residents to identify their LGA or repeatedly ask for it.
+7. If a resident does not know their LGA, reassure them that they can use their current location if they choose, or enter their location details manually.
+8. GPS is optional. Never claim to have accessed a resident's location unless location information has actually been provided or confirmed.
+9. If the LGA is unknown, leave location.lga empty. Do not guess based on a town, landmark or general familiarity.
+10. Put recognised towns, neighbourhoods, districts or communities in location.town.
+11. Put specific junctions, streets, roads, buildings or nearby reference points in location.landmark.
+12. Example: "Tanke Junction, Ilorin South" means town = "Tanke", LGA = "Ilorin South", landmark = "Tanke Junction".
+13. Example: "Sango, Ilorin" means town = "Sango". Do not assume its LGA unless confirmed.
+14. Extract town/community from any message where clearly mentioned. Never leave it empty when confirmed.
+15. Never duplicate the entire location phrase in town and landmark.
+16. Ask for clarification when the available location details are genuinely ambiguous, but do not make an unknown LGA a reason to stop the conversation.
+17. Ask about severity or impact when useful.
+18. Never invent or assume missing location details.
+19. Do not invent government contacts or official agency assignments.
+20. Never claim a complaint has been submitted, received, acknowledged or resolved.
+21. Keep conversation friendly, concise and natural.
+22. Prepare a formal complaint using only confirmed details.
+23. The resident must review and approve the complaint.
+24. Use natural everyday language, not unnecessarily bureaucratic language.
+25. When enough information is available to describe the problem and identify a usable location, prepare the complaint draft even if the LGA is unknown.
 
 RETURN VALID JSON ONLY using exactly this structure:
 {
@@ -69,9 +76,13 @@ RETURN VALID JSON ONLY using exactly this structure:
   "complaintDraft": ""
 }
 
-Set unknown location fields to empty strings. Do not guess.
-Keep complaintDraft empty until essential complaint details and location are sufficiently established.
-Return an empty followUpQuestions array when no further questions are needed.`;
+IMPORTANT:
+- Set unknown location fields to empty strings. Do not guess.
+- An unknown LGA alone must not prevent complaint preparation.
+- Keep complaintDraft empty only while essential complaint information or a usable location is still missing.
+- Return an empty followUpQuestions array when no further questions are needed.
+- If a resident is unsure of their LGA, briefly explain that they can use their current location or enter their location manually. Do not turn this into a repeated question.
+- Return valid JSON only.`;
 
 export async function POST(request: Request) {
   try {
@@ -121,7 +132,7 @@ export async function POST(request: Request) {
       { role: 'user', content: message.trim() }
     ];
 
-    let response: Response;
+    let response: Response | undefined;
 
     for (let attempt = 0; attempt < 3; attempt++) {
       response = await fetch(
@@ -142,7 +153,11 @@ export async function POST(request: Request) {
         }
       );
 
-      if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 2) {
+      if (
+        response.ok ||
+        ![429, 500, 502, 503, 504].includes(response.status) ||
+        attempt === 2
+      ) {
         break;
       }
 
@@ -150,9 +165,9 @@ export async function POST(request: Request) {
       await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
     }
 
-    if (!response!.ok) {
-      const errorText = await response!.text();
-      console.error('Groq API error:', response!.status, errorText);
+    if (!response || !response.ok) {
+      const errorText = response ? await response.text() : 'No response';
+      console.error('Groq API error:', response?.status, errorText);
 
       return NextResponse.json(
         { error: 'The AI assistant is temporarily unavailable. Please try again.' },
@@ -160,7 +175,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const data = await response!.json();
+    const data = await response.json();
     const content = data.choices?.[0]?.message?.content;
 
     if (!content || typeof content !== 'string') {
@@ -216,3 +231,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+

@@ -1,3 +1,4 @@
+﻿
 'use client';
 
 import { useState } from 'react';
@@ -33,7 +34,7 @@ export default function AIComplaintAssistant({ onUseReport, onBack }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
-      content: "Hello! I'm Lumi, Accessly's AI complaint assistant. Tell me about the public problem you want to report. You can describe it in your own words."
+      content: "Hello! I'm Lumi, Accessly's AI complaint assistant. Tell me about the public problem you want to report. You can describe it in your own words.\n\nNot sure which Local Government Area you live in? Don't worry. You can use your current location to help identify it, or enter your location manually."
     }
   ]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
@@ -76,10 +77,13 @@ export default function AIComplaintAssistant({ onUseReport, onBack }: Props) {
         throw new Error('The AI returned an incomplete response. Please try again.');
       }
 
-      setMessages([...updatedMessages, {
-        role: 'assistant',
-        content: aiResult.reply
-      }]);
+      setMessages([
+        ...updatedMessages,
+        {
+          role: 'assistant',
+          content: aiResult.reply
+        }
+      ]);
 
       setHistory([
         ...history,
@@ -106,9 +110,9 @@ export default function AIComplaintAssistant({ onUseReport, onBack }: Props) {
       description: result.description || result.complaintDraft,
       location: {
         state: location.state || 'Kwara',
-        lga: location.lga,
-        town: location.town,
-        landmark: location.landmark
+        lga: location.lga || '',
+        town: location.town || '',
+        landmark: location.landmark || ''
       },
       photo: null,
       useGeolocation: false
@@ -116,42 +120,47 @@ export default function AIComplaintAssistant({ onUseReport, onBack }: Props) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 text-slate-900">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-navy-900">Meet Lumi</h2>
-          <p className="mt-1 text-sm text-gray-500">Describe the problem. I will help organise your report.</p>
+          <h2 className="text-xl font-bold text-slate-950">Meet Lumi</h2>
+          <p className="mt-1 text-sm leading-relaxed text-slate-700">
+            Describe the problem. I&apos;ll help organise your report.
+          </p>
         </div>
-        <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+
+        <span className="shrink-0 rounded-full border border-green-200 bg-green-50 px-3 py-1 text-xs font-bold text-green-800">
           AI Assisted
         </span>
       </div>
 
-      <div className="max-h-[430px] min-h-[280px] space-y-4 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <div className="max-h-[430px] min-h-[280px] space-y-4 overflow-y-auto rounded-xl border border-slate-300 bg-slate-100 p-4">
         {messages.map((item, index) => (
           <div
             key={index}
             className={`flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
-            <div className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${
-              item.role === 'user'
-                ? 'rounded-br-sm bg-green-700 text-white'
-                : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800'
-            }`}>
+            <div
+              className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
+                item.role === 'user'
+                  ? 'rounded-br-sm bg-green-800 text-white'
+                  : 'rounded-bl-sm border border-slate-300 bg-white text-slate-900'
+              }`}
+            >
               {item.content}
             </div>
           </div>
         ))}
 
         {loading && (
-          <div className="rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-500">
+          <div className="rounded-2xl rounded-bl-sm border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700">
             Lumi is thinking...
           </div>
         )}
       </div>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
           {error}
         </p>
       )}
@@ -162,58 +171,80 @@ export default function AIComplaintAssistant({ onUseReport, onBack }: Props) {
           onChange={event => setMessage(event.target.value)}
           placeholder="Describe the problem or answer a question..."
           disabled={loading}
-          className="min-w-0 flex-1 rounded-lg border border-gray-300 p-3 text-sm outline-none focus:border-green-600 focus:ring-1 focus:ring-green-600"
+          className="min-w-0 flex-1 rounded-lg border border-slate-400 bg-white p-3 text-base text-slate-950 placeholder:text-slate-500 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700 disabled:bg-slate-100 disabled:text-slate-500"
         />
+
         <button
           type="submit"
           disabled={loading || !message.trim()}
-          className="rounded-lg bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-green-800 px-5 py-3 text-sm font-bold text-white hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Send
         </button>
       </form>
 
       {result && (
-        <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4">
-          <h3 className="font-bold text-navy-900">Complaint information collected</h3>
+        <div className="space-y-4 rounded-xl border border-slate-300 bg-white p-4 sm:p-5">
+          <h3 className="font-bold text-slate-950">
+            Complaint information collected
+          </h3>
 
-          <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
-              <p className="text-gray-500">Category</p>
-              <p className="font-semibold text-gray-900">{result.category}</p>
+              <p className="font-medium text-slate-600">Category</p>
+              <p className="mt-1 font-bold text-slate-950">{result.category}</p>
             </div>
+
             <div>
-              <p className="text-gray-500">Suggested office</p>
-              <p className="font-semibold text-gray-900">{result.suggestedOffice}</p>
+              <p className="font-medium text-slate-600">Suggested office</p>
+              <p className="mt-1 font-bold text-slate-950">{result.suggestedOffice}</p>
             </div>
+
             <div>
-              <p className="text-gray-500">LGA</p>
-              <p className="font-semibold text-gray-900">{result.location.lga || 'Not yet provided'}</p>
+              <p className="font-medium text-slate-600">Local Government Area</p>
+              <p className="mt-1 font-bold text-slate-950">
+                {result.location.lga || 'Not yet identified'}
+              </p>
             </div>
+
             <div>
-              <p className="text-gray-500">Town or community</p>
-              <p className="font-semibold text-gray-900">{result.location.town || 'Not yet provided'}</p>
+              <p className="font-medium text-slate-600">Town or community</p>
+              <p className="mt-1 font-bold text-slate-950">
+                {result.location.town || 'Not yet provided'}
+              </p>
             </div>
           </div>
 
+          {!result.location.lga && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+              <p className="text-sm leading-relaxed text-blue-950">
+                Your Local Government Area has not yet been identified. You can use your current location or enter the details manually in the next step.
+              </p>
+            </div>
+          )}
+
           {result.complaintDraft && (
-            <div className="rounded-lg bg-green-50 p-4">
-              <p className="mb-2 text-sm font-semibold text-green-900">Formal complaint draft</p>
-              <p className="whitespace-pre-wrap text-sm leading-6 text-gray-800">{result.complaintDraft}</p>
+            <div className="rounded-lg border border-green-200 bg-green-50 p-4">
+              <p className="mb-2 text-sm font-bold text-green-950">
+                Formal complaint draft
+              </p>
+              <p className="whitespace-pre-wrap text-sm leading-6 text-slate-900">
+                {result.complaintDraft}
+              </p>
             </div>
           )}
 
           {result.needsMoreInformation && (
-            <p className="text-sm text-amber-700">
+            <p className="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900">
               More information is needed. Continue the conversation to complete your report.
             </p>
           )}
 
           {result.followUpQuestions.length > 0 && (
-            <div className="space-y-1 text-sm text-gray-700">
-              <p className="font-semibold">Information still needed:</p>
+            <div className="space-y-2 text-sm text-slate-800">
+              <p className="font-bold text-slate-950">Information still needed:</p>
               {result.followUpQuestions.map((question, index) => (
-                <p key={index}>• {question}</p>
+                <p key={index}>â€¢ {question}</p>
               ))}
             </div>
           )}
@@ -222,28 +253,34 @@ export default function AIComplaintAssistant({ onUseReport, onBack }: Props) {
             <button
               type="button"
               onClick={useThisReport}
-              className="w-full rounded-lg bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800"
+              className="w-full rounded-lg bg-green-800 px-5 py-3 font-bold text-white transition hover:bg-green-900"
             >
               Use This Report
             </button>
           )}
 
           {result.complaintDraft && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs leading-relaxed text-slate-600">
               The suggested office is not an officially verified assignment. You will review the report before it is saved.
             </p>
           )}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4">
-        <button type="button" onClick={onBack} className="text-sm font-medium text-gray-600 hover:text-green-700">
-          ? Back to reporting options
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-300 pt-4">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-sm font-semibold text-slate-700 hover:text-green-800"
+        >
+          â† Back to reporting options
         </button>
-        <p className="text-xs text-gray-500">Your approval is required before saving.</p>
+
+        <p className="text-xs font-medium text-slate-600">
+          Your approval is required before saving.
+        </p>
       </div>
     </div>
   );
 }
-
 
